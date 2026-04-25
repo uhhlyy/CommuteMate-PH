@@ -1,0 +1,12 @@
+{
+  "name": "CommuteMate PH",
+  "description": "AI-powered commute assistant for Filipino commuters. Plan routes, estimate fares, and generate Taglish transit updates with Gemini.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "AI-powered messaging",
+    "Route planning",
+    "Fare estimation"
+  ]
+}

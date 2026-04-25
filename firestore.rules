@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Users ---
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && incoming().uid == userId
+        && incoming().displayName is string
+        && incoming().email is string
+        && incoming().savedRoutesCount == 0;
+      allow update: if isOwner(userId)
+        && incoming().uid == userId
+        && incoming().displayName == existing().displayName
+        && incoming().email == existing().email
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['savedRoutesCount'])
+        );
+    }
+
+    // --- Routes ---
+    function isValidRoute(data) {
+      return data.userId == request.auth.uid
+        && data.from is string && data.from.size() <= 200
+        && data.to is string && data.to.size() <= 200
+        && data.totalFare is number
+        && data.trafficStatus in ['Light', 'Moderate', 'Heavy']
+        && data.steps is list && data.steps.size() <= 20
+        && data.createdAt == request.time;
+    }
+
+    match /routes/{routeId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(routeId) && isValidRoute(incoming());
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // --- AI Updates ---
+    function isValidAIUpdate(data) {
+      return data.userId == request.auth.uid
+        && data.recipient is string && data.recipient.size() <= 100
+        && data.situation is string && data.situation.size() <= 500
+        && data.tone is string && data.tone.size() <= 100
+        && data.message is string && data.message.size() <= 2000
+        && data.createdAt == request.time;
+    }
+
+    match /aiUpdates/{updateId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(updateId) && isValidAIUpdate(incoming());
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+  }
+}
